@@ -13,4 +13,4 @@ FrameDeck turns video into still images you can use in presentations, study note
 
 ## Video sources and privacy
 
-Local video files are processed on your device. YouTube capture requires a video that allows embedding and desktop Chrome or Edge. When prompted, share the FrameDeck tab. FrameDeck uses a separate player with playback controls disabled during capture.
+Local video files are processed on your device. YouTube capture requires a video that allows embedding and the FrameDeck Capture companion in desktop Chrome or Edge. Open **Set up clean YouTube capture** on the site for the one-time installation. The companion reads decoded video frames directly from the embedded video element.
