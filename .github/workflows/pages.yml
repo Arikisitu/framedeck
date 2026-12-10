@@ -1,0 +1,87 @@
+name: Publish FrameDeck to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: framedeck-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare published assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          from urllib.parse import urljoin
+          from urllib.request import urlopen
+          from zipfile import ZIP_DEFLATED, ZipFile
+          import json
+          import re
+
+          origin = 'https://framedeck.tangnome32.chatgpt.site'
+          pages_origin = 'https://arikisitu.github.io'
+          out = Path('pages')
+          out.mkdir(exist_ok=True)
+
+          def fetch(path):
+              with urlopen(urljoin(origin, path), timeout=45) as response:
+                  return response.read()
+
+          html = fetch('/').decode('utf-8')
+          assert '<title>FrameDeck' in html
+          script = re.search(r'<script src="(/app\.[\w.-]+\.js)"', html)[1]
+          stylesheet = re.search(r'<link rel="stylesheet" href="(/style\.[\w.-]+\.css)"', html)[1]
+          for asset in ('alpine-poster.jpg', 'alpine-sample.mp4', 'dm-sans.woff2',
+                        'manrope.woff2', 'favicon.svg', 'jszip.min.js', 'pdf-lib.min.js'):
+              (out / asset).write_bytes(fetch('/' + asset))
+
+          js = fetch(script).decode('utf-8')
+          for asset in ('alpine-sample.mp4', 'jszip.min.js', 'pdf-lib.min.js'):
+              js = js.replace('"/' + asset + '"', '"./' + asset + '"')
+          (out / Path(script).name).write_text(js, encoding='utf-8')
+          css = fetch(stylesheet).decode('utf-8')
+          css = re.sub(r"""url\((['"]?)/""", r'url(\1./', css)
+          (out / Path(stylesheet).name).write_text(css, encoding='utf-8')
+          html = re.sub(r'\b(href|src)="/(?!/)', r'\1="./', html)
+          (out / 'index.html').write_text(html, encoding='utf-8')
+          (out / '.nojekyll').touch()
+
+          folder = 'FrameDeck Capture/'
+          with ZipFile(BytesIO(fetch('/framedeck-capture.zip'))) as existing:
+              companion = existing.read(folder + 'capture.js').decode('utf-8')
+              manifest = json.loads(existing.read(folder + 'manifest.json'))
+          marker = 'new Set([' + json.dumps(origin)
+          assert marker in companion
+          companion = companion.replace(marker, 'new Set([' + json.dumps(pages_origin) + ',' + json.dumps(origin), 1)
+          version = [int(part) for part in manifest['version'].split('.')]
+          version[2] += 1
+          manifest['version'] = '.'.join(map(str, version))
+          with ZipFile(out / 'framedeck-capture.zip', 'w', compression=ZIP_DEFLATED) as bundle:
+              bundle.writestr(folder + 'manifest.json', json.dumps(manifest, indent=2))
+              bundle.writestr(folder + 'capture.js', companion)
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
