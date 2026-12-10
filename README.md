@@ -2,7 +2,7 @@
 
 FrameDeck turns video into still images you can use in presentations, study notes, and tutorials. Choose the first timestamp and capture a frame at every interval you set.
 
-[Open FrameDeck](https://framedeck.tangnome32.chatgpt.site)
+[Open FrameDeck](https://arikisitu.github.io/framedeck/)
 
 ## How to use it
 
